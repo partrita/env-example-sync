@@ -1,0 +1,14 @@
+env-example-sync check-refs 0.1.0
+  path : examples/app.py
+  env  : examples/.env.example.sample (14 keys)
+
+Scanned 1 file(s): 16 env reference(s), 16 unique key(s), 1 dynamic reference(s).
+
+MISSING          AWS_BUCKET       examples/app.py:27
+MISSING          FASTAPI_WORKERS  examples/app.py:29
+MISSING          FEATURE_NEW_UI   examples/app.py:24
+MISSING          SENTRY_DSN       examples/app.py:28
+
+Unused in code (info): LEGACY_FLAG, OPTIONAL_ANALYTICS_KEY
+
+Result: FAIL — 4 key(s) referenced in code are missing from examples/.env.example.sample.

@@ -1,0 +1,60 @@
+{
+  "tool": "env-example-sync",
+  "version": "0.1.0",
+  "mode": "diff",
+  "env_file": "examples/.env.sample",
+  "example_file": "examples/.env.example.sample",
+  "counts": {
+    "env_keys": 15,
+    "example_keys": 14,
+    "in_sync": 12,
+    "missing_in_example": 2,
+    "extra_in_example": 1,
+    "same_value": 1,
+    "example_looks_like_secret": 0,
+    "duplicate_in_env": 1,
+    "duplicate_in_example": 0,
+    "drift": 3,
+    "warnings": 1,
+    "info": 1
+  },
+  "drift": true,
+  "passed": false,
+  "findings": [
+    {
+      "key": "FEATURE_NEW_UI",
+      "status": "missing_in_example",
+      "severity": "drift",
+      "value_type": "bool",
+      "detail": "present in .env but absent from .env.example"
+    },
+    {
+      "key": "STRIPE_API_KEY",
+      "status": "missing_in_example",
+      "severity": "drift",
+      "value_type": "token",
+      "detail": "present in .env but absent from .env.example"
+    },
+    {
+      "key": "SMTP_PASSWORD",
+      "status": "same_value",
+      "severity": "drift",
+      "value_type": "token",
+      "detail": "example holds the same secret-looking value as .env"
+    },
+    {
+      "key": "LOG_LEVEL",
+      "status": "duplicate_in_env",
+      "severity": "warn",
+      "value_type": "string",
+      "detail": "defined more than once in .env (lines 8 and 19); last value wins"
+    },
+    {
+      "key": "OPTIONAL_ANALYTICS_KEY",
+      "status": "extra_in_example",
+      "severity": "info",
+      "value_type": "token",
+      "detail": "documented in .env.example but not set in .env"
+    }
+  ]
+}
