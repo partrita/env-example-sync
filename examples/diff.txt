@@ -1,4 +1,4 @@
-env-example-sync diff 0.1.0
+env-example-sync diff 0.2.0
   env     : examples/.env.sample (15 keys)
   example : examples/.env.example.sample (14 keys)
 

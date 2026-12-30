@@ -1,4 +1,4 @@
-# GitHub Actions CI workflow.
+# GitHub Actions CI workflow (Rust, v0.2.0).
 # Kept under ci/ because the Pickle GitHub App has no 'workflows' write permission.
 # Copy this file to .github/workflows/ci.yml (GitHub web UI or a token with workflow scope) to enable it.
 name: CI
@@ -15,48 +15,79 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        python-version: ["3.10", "3.11", "3.12", "3.13"]
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v7
+      - uses: dtolnay/rust-toolchain@stable
         with:
-          python-version: ${{ matrix.python-version }}
-          cache: pip
+          components: rustfmt, clippy
 
-      - name: Install
-        run: python -m pip install -e ".[dev]"
+      - uses: Swatinem/rust-cache@v2
 
-      - name: Lint
-        run: ruff check .
+      - name: Format
+        run: cargo fmt --all -- --check
+
+      - name: Clippy
+        run: cargo clippy --all-targets --locked -- -D warnings
 
       - name: Test
-        run: pytest
+        run: cargo test --locked
 
-      - name: Dogfood (the bundled demo must reproduce the committed example outputs)
-        run: |
-          bash examples/run_demo.sh
-          git diff --exit-code -- examples/ || (echo "::error::examples/ outputs are stale — rerun examples/run_demo.sh"; exit 1)
+      - name: Build release binary
+        run: cargo build --release --locked
 
       - name: Smoke-test the CLI exit codes
         run: |
-          env-example-sync version
-          env-example-sync diff examples/.env.sample examples/.env.example.sample --fail-on-drift && exit 1 || [ $? -eq 1 ]
-          env-example-sync check-refs examples --env examples/.env.example.sample && exit 1 || [ $? -eq 1 ]
+          BIN=target/release/env-example-sync
+          $BIN version
+          $BIN --help | head -5
+          set +e
+          $BIN diff examples/.env.sample examples/.env.example.sample >/dev/null; echo "diff exit=$?"
+          $BIN diff examples/.env.sample examples/.env.example.sample --fail-on-drift >/dev/null; echo "drift exit=$?"
+          $BIN check-refs examples/app.py --env examples/.env.example.sample >/dev/null; echo "refs exit=$?"
+          $BIN diff no/such/.env .env.example 2>/dev/null; echo "missing exit=$?"
+          $BIN diff --format yaml 2>/dev/null; echo "usage exit=$?"
+          $BIN sync --write --output /tmp/x examples/.env.sample examples/.env.example.sample 2>/dev/null; echo "mutex exit=$?"
+          $BIN sync examples/.env.sample examples/.env.example.sample --output /tmp/preview.env >/dev/null 2>&1; echo "sync exit=$?"
+          set -e
 
-  build:
+      - name: Dogfood (the bundled examples must reproduce the committed outputs)
+        run: |
+          set +e
+          BIN=target/release/env-example-sync
+          $BIN diff examples/.env.sample examples/.env.example.sample --fail-on-drift --output /tmp/diff.txt; test $? -eq 1 || exit 1
+          $BIN diff examples/.env.sample examples/.env.example.sample --format markdown --output /tmp/diff.md; test $? -eq 0 || exit 1
+          $BIN diff examples/.env.sample examples/.env.example.sample --format json --output /tmp/diff.json; test $? -eq 0 || exit 1
+          $BIN sync examples/.env.sample examples/.env.example.sample --output /tmp/sync_preview.env 2>/dev/null; test $? -eq 0 || exit 1
+          $BIN check-refs examples/app.py --env examples/.env.example.sample --output /tmp/check_refs.txt; test $? -eq 1 || exit 1
+          set -e
+          diff -u examples/diff.txt /tmp/diff.txt
+          diff -u examples/diff.md /tmp/diff.md
+          diff -u examples/diff.json /tmp/diff.json
+          diff -u examples/sync_preview.env /tmp/sync_preview.env
+          diff -u examples/check_refs.txt /tmp/check_refs.txt
+
+  build-static:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+
+      - uses: dtolnay/rust-toolchain@stable
         with:
-          python-version: "3.12"
-      - run: python -m pip install build
-      - run: python -m build
+          targets: x86_64-unknown-linux-musl
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build static musl binary
+        run: cargo build --release --locked --target x86_64-unknown-linux-musl
+
+      - name: Smoke-test the static binary
+        run: |
+          BIN=target/x86_64-unknown-linux-musl/release/env-example-sync
+          $BIN version
+          file $BIN
+
       - uses: actions/upload-artifact@v7
         with:
-          name: dist
-          path: dist/
+          name: env-example-sync-x86_64-unknown-linux-musl
+          path: target/x86_64-unknown-linux-musl/release/env-example-sync

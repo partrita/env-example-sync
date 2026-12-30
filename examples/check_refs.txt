@@ -1,4 +1,4 @@
-env-example-sync check-refs 0.1.0
+env-example-sync check-refs 0.2.0
   path : examples/app.py
   env  : examples/.env.example.sample (14 keys)
 

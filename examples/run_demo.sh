@@ -9,8 +9,10 @@ if [ -n "${ENV_EXAMPLE_SYNC_BIN:-}" ]; then
   BIN="$ENV_EXAMPLE_SYNC_BIN"
 elif command -v env-example-sync >/dev/null 2>&1; then
   BIN="env-example-sync"
+elif [ -x target/release/env-example-sync ]; then
+  BIN="target/release/env-example-sync"
 else
-  BIN="python3 -m env_example_sync"
+  BIN="cargo run --quiet --release --"
 fi
 
 run() {

@@ -1,14 +1,5 @@
-# Python
-__pycache__/
-*.py[cod]
-.venv/
-venv/
-build/
-dist/
-*.egg-info/
-.pytest_cache/
-.ruff_cache/
-.mypy_cache/
+# Rust / Cargo
+/target/
 
 # Local environment files (never commit real secrets; the demo samples are tracked)
 .env

@@ -1,0 +1,32 @@
+[package]
+name = "env-example-sync"
+version = "0.2.0"
+edition = "2021"
+rust-version = "1.80"
+description = "Compare and sync .env with .env.example without printing secret values, and check that env keys used in code are documented. Pure Rust single static binary."
+readme = "README.md"
+license = "MIT"
+authors = ["Taeyoon Kim <partrita@users.noreply.github.com>"]
+repository = "https://github.com/partrita/env-example-sync"
+keywords = ["env", "dotenv", "dotenv-example", "secrets", "cli"]
+categories = ["command-line-utilities", "development-tools"]
+
+[lib]
+name = "env_example_sync"
+path = "src/lib.rs"
+
+[[bin]]
+name = "env-example-sync"
+path = "src/main.rs"
+
+[dependencies]
+# Pure-Rust regex engine (no C compiler / proc-macro crates) so the binary builds
+# with no C toolchain and links statically with musl. Everything else is in-crate.
+regex = "=1.13.2"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

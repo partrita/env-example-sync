@@ -2,6 +2,30 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] - 2026-12-30
+
+### Changed
+
+- **Rewritten in pure Rust** — the CLI is now a single statically linked binary (x86_64 Linux musl, 2,073,336 B /
+  2.07 MB, stripped, static-pie) with only one pure-Rust dependency (`regex =1.13.2`; 6 packages in `Cargo.lock`; no C
+  compiler, no Python runtime, no libc needed). The v0.1.0 Python implementation remains in git history at tag `v0.1.0`.
+- CLI parity preserved 1:1: `diff`, `sync`, `check-refs`, `version`, `--version`, `--help`, verbatim argparse help/usage
+  texts, argparse error messages and exit codes (`0` ok · `1` drift / missing key · `2` error), all three report formats,
+  and JSON output with identical structure and number formatting. Verified by a **283-case Python-vs-Rust parity
+  harness: 283/283 byte-identical** (stdout, stderr, exit code and generated files; 0 mismatches) — argparse surface,
+  parser edge cases (quotes, escapes, multi-line values, BOM, CRLF, lone CR, Unicode whitespace, invalid UTF-8), 30 seeded
+  fuzz `.env` pairs, fuzz source files across Python/JS/Go/Ruby/PHP/Java/shell, symlinks and secret-leak sweeps.
+- Deliberate difference: long options must be spelled out in full (argparse's unambiguous-prefix abbreviation, e.g.
+  `--form` for `--format`, is reported as `unrecognized arguments`).
+- Text input is decoded like Python `Path.read_text()`: UTF-8 with universal newlines (CRLF and lone CR become LF).
+- In-crate Python-compatible JSON serializer and text helpers (`str.splitlines`, `strip`, `repr(str)`, `PurePosixPath`
+  normalisation) keep text/Markdown/JSON output byte-identical.
+- Performance: 1.75×–3.1× faster than v0.1.0 on 25k-key `diff`/`sync` runs and 2,100-file `check-refs` trees, 72.8× faster
+  on `version` / process startup (warm median of 3 runs, parity-checked).
+- Python packaging removed (`pyproject.toml`, `src/env_example_sync/`, pytest suite); the pytest suite (117 tests) was
+  ported to Rust integration tests under `tests/`. Example outputs regenerated with the v0.2.0 binary (version string
+  only). `ci/ci.yml` is now a Rust CI workflow; README updated with Rust install, benchmark table and parity notes.
+
 ## [0.1.0] - 2026-12-29
 
 ### Added

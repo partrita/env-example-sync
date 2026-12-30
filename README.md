@@ -2,13 +2,13 @@
 
 [![CI](https://github.com/partrita/env-example-sync/actions/workflows/ci.yml/badge.svg)](https://github.com/partrita/env-example-sync/actions/workflows/ci.yml)
 [![GitHub release](https://img.shields.io/github/v/release/partrita/env-example-sync?color=blue)](https://github.com/partrita/env-example-sync/releases)
-[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB.svg?logo=python&logoColor=white)](pyproject.toml)
-[![dependencies: none](https://img.shields.io/badge/dependencies-none-brightgreen.svg)](pyproject.toml)
+[![Rust 1.80+](https://img.shields.io/badge/rust-1.80%2B-orange.svg?logo=rust&logoColor=white)](Cargo.toml)
+[![pure Rust](https://img.shields.io/badge/pure%20Rust-single%20binary-brightgreen.svg)](Cargo.toml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
 
 **Find the keys your `.env.example` is missing — and sync them safely — without ever printing a single secret value.**
 
-`env-example-sync` is a zero-dependency Python 3.10+ CLI that keeps `.env` and `.env.example` in step and checks that the
+`env-example-sync` is a pure Rust CLI (single static binary) that keeps `.env` and `.env.example` in step and checks that the
 env keys your code actually reads are documented:
 
 - **`diff`** — key drift between `.env` and `.env.example`: keys missing from the example, example values that still hold the
@@ -19,26 +19,42 @@ env keys your code actually reads are documented:
 - **`check-refs`** — scan source code for `os.getenv` / `os.environ[...]` / `process.env.X` / `import.meta.env.X` /
   `os.Getenv` / `ENV[...]` / `System.getenv` / `${SHELL_VAR}` style references and report keys missing from `.env.example`.
 
-- **Zero runtime dependencies** — Python 3.10+ standard library only
+- **Zero runtime dependencies** — one static binary; no Python, no libc, no config files (the only crate dependency is `regex`)
 - **No secret leaves the process** — no value from `.env` is ever written to stdout, stderr, JSON, Markdown, or error messages
 - **Safe by default** — `sync` is a dry-run unless `--write` / `--output` is given, and refuses to write over the `.env` file
 - **CI-ready** — `0` ok · `1` drift / missing key (`--fail-on-drift`, `check-refs`) · `2` error; `text`, `json`, `markdown` reports
 - **Deterministic** — sorted findings, stable output; `git diff --exit-code` works as a dogfood test
 
+`env-example-sync` **v0.2.0 is a pure Rust rewrite (single static binary)**: same commands, same reports, same exit codes and
+byte-identical output to v0.1.0 (version string aside), verified by a 283-case Python-vs-Rust parity harness (283/283
+byte-identical). The v0.1.0 Python implementation is preserved at git tag `v0.1.0`.
+
+<sub>v0.2.0 drops the Python runtime: `regex =1.13.2` is the only crate dependency (pure Rust, no C compiler, no build
+scripts; 6 packages in `Cargo.lock`). The release asset is a statically linked x86_64 Linux musl binary (2.07 MB, stripped).</sub>
+
 ## Install
 
-No install needed — run straight from git with [`uvx`](https://docs.astral.sh/uv/):
+**Prebuilt static binary (Linux x86_64, musl — no libc, no Python):** download the
+`env-example-sync-x86_64-unknown-linux-musl` asset from the
+[v0.2.0 release](https://github.com/partrita/env-example-sync/releases/tag/v0.2.0), `chmod +x` it and run it:
 
 ```bash
-uvx --from git+https://github.com/partrita/env-example-sync \
-  env-example-sync diff
+curl -LO https://github.com/partrita/env-example-sync/releases/download/v0.2.0/env-example-sync-x86_64-unknown-linux-musl
+chmod +x env-example-sync-x86_64-unknown-linux-musl
+mv env-example-sync-x86_64-unknown-linux-musl ~/.local/bin/env-example-sync
+env-example-sync version
 ```
 
-Or install it:
+**From source** (Rust 1.80+):
 
 ```bash
-pip install git+https://github.com/partrita/env-example-sync
-# PyPI release is planned — until then install from git (or clone + pip install -e .)
+git clone https://github.com/partrita/env-example-sync && cd env-example-sync
+cargo build --release                                   # target/release/env-example-sync
+# or install into ~/.cargo/bin:
+cargo install --path .
+# or a static musl build:
+rustup target add x86_64-unknown-linux-musl
+cargo build --release --target x86_64-unknown-linux-musl
 ```
 
 ## Quick start
@@ -73,7 +89,7 @@ regenerate every committed example output.
 `env-example-sync diff examples/.env.sample examples/.env.example.sample --fail-on-drift` (exit `1`):
 
 ```text
-env-example-sync diff 0.1.0
+env-example-sync diff 0.2.0
   env     : examples/.env.sample (15 keys)
   example : examples/.env.example.sample (14 keys)
 
@@ -139,7 +155,7 @@ env-example-sync: dry-run — 2 key(s) added: STRIPE_API_KEY, FEATURE_NEW_UI; 1 
 `env-example-sync check-refs examples/app.py --env examples/.env.example.sample` (exit `1`):
 
 ```text
-env-example-sync check-refs 0.1.0
+env-example-sync check-refs 0.2.0
   path : examples/app.py
   env  : examples/.env.example.sample (14 keys)
 
@@ -189,7 +205,7 @@ JSON shape:
 ```json
 {
   "tool": "env-example-sync",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "mode": "diff",
   "env_file": ".env",
   "example_file": ".env.example",
@@ -297,9 +313,49 @@ Keys documented in the env file but never referenced in code are listed under `u
 | `1` | `diff --fail-on-drift` found drift, or `check-refs` found keys missing from the env file |
 | `2` | error — missing file/directory, parse error, invalid option, unwritable output, unsafe write target |
 
+## Benchmarks (Python v0.1.0 → Rust v0.2.0)
+
+Warm median of 3 runs after one warm-up run, same machine, same inputs, synthetic seed-20261230 datasets. Every run also
+checked byte-identical output (stdout, stderr, exit code) between the two implementations:
+
+| Case | Python v0.1.0 | Rust v0.2.0 | Speed-up |
+|---|---:|---:|---:|
+| `diff` 25k-key `.env` pair — text (477 KB report) | 0.237 s | 0.093 s | 2.56× |
+| `diff` 25k-key pair — JSON (873 KB) | 0.237 s | 0.096 s | 2.47× |
+| `diff` 25k-key pair — Markdown | 0.224 s | 0.101 s | 2.22× |
+| `diff` 25k-key pair — `--fail-on-drift` | 0.224 s | 0.089 s | 2.53× |
+| `diff` 15k-key sync-heavy pair — text | 0.148 s | 0.060 s | 2.48× |
+| `sync` 15k-key pair — dry-run preview (`auto`) | 0.149 s | 0.066 s | 2.25× |
+| `sync` 15k-key pair — dry-run preview (`--placeholder key`) | 0.147 s | 0.065 s | 2.27× |
+| `sync` 25k-key pair — `--prune --no-keep-comments` | 0.240 s | 0.137 s | 1.75× |
+| `check-refs` 2,100-file / 1.16 MB source tree (11,632 refs) — text | 0.181 s | 0.065 s | 2.81× |
+| `check-refs` 2,100-file tree — JSON (1.06 MB) | 0.215 s | 0.069 s | 3.09× |
+| `check-refs` 2,100-file tree — Markdown | 0.184 s | 0.065 s | 2.83× |
+| `version` (process startup) | 0.038 s | 0.0005 s | 72.8× |
+
+Datasets: 25,000-key `.env` + `.env.example` pairs with URLs, ports, booleans, JSON, tokens, leaked secrets, duplicates and
+comments; a 2,100-file source tree across Python, JS/TS, Go, Ruby, PHP, Java and shell with ~11.6k env references. The
+dominant win in real use is startup: the Rust binary launches in well under a millisecond.
+
+## Parity with v0.1.0
+
+- A Python-vs-Rust parity harness (`parity_results_env_example_sync.json`, kept with the migration notes) ran **283 cases**
+  comparing stdout, stderr, exit code and every generated file: **283/283 byte-identical, 0 mismatches**. Cases cover the
+  full argparse surface (`--help`, sub-command help, `--version`, invalid choices, missing values, `--output`/`--write`
+  mutual exclusion, `--` handling, unknown flags), parser edge cases (quotes, multi-line values, escapes, BOM, CRLF, lone
+  CR, Unicode whitespace, invalid UTF-8), every diff/sync/check-refs status and option, 30 seeded fuzz `.env` pairs and
+  fuzz source files across all seven languages, and secret-leak sweeps on every output and error path.
+- Deliberate difference: long options must be spelled out in full — argparse's unambiguous-prefix abbreviation (e.g.
+  `--form` for `--format`) is not supported and is reported as `unrecognized arguments`. All error texts are otherwise
+  verbatim argparse messages.
+- Text files are decoded like Python `Path.read_text()` (UTF-8, universal newlines: CRLF and lone CR become LF).
+- Outputs are produced by an in-crate Python-compatible JSON serializer and text helpers (`splitlines`, `strip`, `repr`,
+  `PurePosixPath` normalisation) so JSON/Markdown/text render byte-for-byte the same.
+
 ## CI
 
-A ready-to-use GitHub Actions workflow lives at [`ci/ci.yml`](ci/ci.yml) (Python 3.10–3.13, `ruff`, `pytest`, demo diff,
+A ready-to-use GitHub Actions workflow for the Rust project lives at [`ci/ci.yml`](ci/ci.yml) (`cargo fmt --check`, clippy
+with `-D warnings`, tests, release build, CLI exit-code smoke tests, dogfood diff of the committed examples, static musl
 build). GitHub Apps without `workflows` permission cannot push `.github/workflows/`, so copy it from the GitHub web UI:
 
 ```bash
@@ -309,12 +365,25 @@ mkdir -p .github/workflows && cp ci/ci.yml .github/workflows/ci.yml
 ## Development
 
 ```bash
-uv venv && uv pip install -e ".[dev]"
-pytest            # test suite
-ruff check .      # lint
-bash examples/run_demo.sh   # regenerate the committed example outputs
-uv build          # wheel + sdist
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test            # 117 tests (unit + integration: parser, infer, diff, sync, refs, CLI, examples)
+cargo build --release
+bash examples/run_demo.sh   # regenerate the committed example outputs (uses target/release binary by default)
 ```
+
+## How this project is tested
+
+- **Parser**: keys, `export`, comments (leading/inline), single/double quotes, escapes, multi-line values, duplicates
+  (last wins, first position kept), BOM/CRLF/Unicode whitespace, error messages that name only the key and line.
+- **Inference & secret heuristics**: every inferred type, placeholder recognition, token/hex/entropy/JWT/URL-password
+  detection, key-name rules, all placeholder modes, never echoing a secret value.
+- **Diff / sync / check-refs**: classification, counts, sorting, rendering in text/JSON/Markdown, Markdown escaping,
+  dry-run defaults, `--write`/`--output`/`--prune`/`--no-keep-comments`, same-file and overwrite guards.
+- **CLI (real binary)**: every exit code (`0`/`1`/`2`), argparse error texts, mutually exclusive options, unwritable output
+  parent creation, invalid UTF-8, secret-leak sweep over all commands and formats.
+- **Dogfood**: the committed `examples/diff.{txt,md,json}`, `sync_preview.env` and `check_refs.txt` must match fresh runs
+  byte-for-byte, and `examples/run_demo.sh` must succeed.
 
 ## License
 
