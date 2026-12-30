@@ -1,0 +1,10 @@
+version: 2
+
+secret:
+  ignored_paths:
+    - "examples/.env.sample"
+    - "tests/test_cli.py"
+    - "tests/test_diff.py"
+    - "tests/test_infer.py"
+    - "tests/test_parser.py"
+    - "tests/test_sync.py"
